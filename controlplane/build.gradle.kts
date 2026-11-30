@@ -21,17 +21,10 @@ plugins {
 
 dependencies {
 
-    runtimeOnly(libs.edcv.bom.controlplane)
-    runtimeOnly(libs.edcv.bom.controlplane.sql)
-    runtimeOnly(libs.edcv.bom.controlplane.nats)
-    runtimeOnly(libs.edcv.bom.controlplane.dcp)
-    runtimeOnly(libs.edc.spi.core)
-    runtimeOnly(libs.edc.monitor.console)
-    runtimeOnly(libs.edc.monitor.otel)
-    runtimeOnly(libs.edc.events.nats)
-    // NKey authentication for the NATS connection (seed file delivered by the deployment)
-    runtimeOnly(libs.edc.nats.auth.nkey)
-    runtimeOnly(libs.edc.vault.hashicorp)
+    // the virtual control plane with DCP, SQL persistence, the HashiCorp Vault, the polling and the task-based (NATS)
+    // state machine, NATS event publishing, NKey authentication, metrics and the console and OpenTelemetry monitors.
+    // Which features are loaded is selected through the "edc.feature.*" configuration, see the README
+    runtimeOnly(libs.edc.bom.controlplane)
     runtimeOnly(libs.bouncyCastle.bcprovJdk18on)
     runtimeOnly(libs.opentelemetry.exporter.otlp)
 }

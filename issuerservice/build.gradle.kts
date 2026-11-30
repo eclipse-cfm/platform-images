@@ -23,19 +23,12 @@ plugins {
 
 dependencies {
 //    implementation(libs.edc.issuance.spi) // for seeding the attestations
+    // IssuerService (OAuth2) with SQL persistence, the HashiCorp Vault, the transit key pairs, NATS event publishing, NKey
+    // authentication, metrics and the console and OpenTelemetry monitors. Which features are loaded is selected through
+    // the "edc.feature.*" configuration, see the README
     runtimeOnly(libs.edc.bom.issuerservice)
+    // the DID management API is not part of the BOM
     runtimeOnly(libs.edc.ih.api.did)
-    runtimeOnly(libs.edc.ih.api.participants)
-    runtimeOnly(libs.edc.vault.hashicorp)
-    runtimeOnly(libs.edc.bom.issuerservice.sql)
-    runtimeOnly(libs.edc.core.participantcontext.config)
-    runtimeOnly(libs.edc.store.participantcontext.config.sql)
-    runtimeOnly(libs.edc.monitor.console)
-    runtimeOnly(libs.edc.monitor.otel)
-    runtimeOnly(libs.edc.events.nats)
-    // NKey authentication for the NATS connection (seed file delivered by the deployment)
-    runtimeOnly(libs.edc.nats.auth.nkey)
-    runtimeOnly(libs.edc.vault.transit)
 
     runtimeOnly(libs.opentelemetry.exporter.otlp)
 }
