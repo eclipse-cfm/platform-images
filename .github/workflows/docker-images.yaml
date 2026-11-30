@@ -33,7 +33,7 @@ jobs:
           - issuerservice
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK
         uses: actions/setup-java@v4
@@ -114,7 +114,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # A tag whose name contains `-` is a semver pre-release (v1.2.0-rc1,
       # v1.2.0-alpha.1, ...) and is flagged as such instead of becoming the
