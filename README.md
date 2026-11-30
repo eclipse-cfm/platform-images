@@ -6,11 +6,14 @@ packages it as a container image published to the GitHub Container Registry (GHC
 
 ## Modules
 
-| Module          | Description                                       | Image                                               |
-|-----------------|---------------------------------------------------|-----------------------------------------------------|
-| `controlplane`  | EDC control plane (virtual base + SQL, DCP, NATS) | `ghcr.io/eclipse-cfm/platform-images/controlplane`  |
-| `identity-hub`  | EDC IdentityHub (OAuth2 + SQL feature set)        | `ghcr.io/eclipse-cfm/platform-images/identity-hub`  |
-| `issuerservice` | EDC IssuerService (OAuth2 + SQL feature set)      | `ghcr.io/eclipse-cfm/platform-images/issuerservice` |
+| Module          | Description                                      | Image                                               |
+|-----------------|--------------------------------------------------|-----------------------------------------------------|
+| `controlplane`  | EDC virtual control plane with DCP, all-in-one   | `ghcr.io/eclipse-cfm/platform-images/controlplane`  |
+| `identity-hub`  | EDC IdentityHub with OAuth2, all-in-one          | `ghcr.io/eclipse-cfm/platform-images/identity-hub`  |
+| `issuerservice` | EDC IssuerService with OAuth2, all-in-one        | `ghcr.io/eclipse-cfm/platform-images/issuerservice` |
+
+Each module is built from the all-in-one BOM of its component (`controlplane-all-in-one`, `identityhub-all-in-one`,
+`issuerservice-all-in-one`). These BOMs have all major features on the classpath, see [Features](#features).
 
 Please note that the `issuerservice` is "unpinionated", that means it does not have any specific attestation sources. In
 a production environment, one would likely want to build an opinionated image that includes specific use-case-related
@@ -20,6 +23,30 @@ the [IdentityHub documentation](https://github.com/eclipse-edc/IdentityHub/blob/
 All images are based on `eclipse-temurin` JRE, ship the
 [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/) for observability,
 and expose a health check at `http://localhost:8080/api/check/health`.
+
+## Features
+
+The images contain all major features, but none of them is active by default. A feature is selected with its
+configuration key, for example with the environment variable `EDC_FEATURE_PERSISTENCE=postgres`. See the
+[decision record](https://github.com/eclipse-edc/Connector/tree/main/docs/developer/decision-records/2026-11-24-conditional-dependency-resolution)
+of the EDC Connector for details.
+
+| Key                         | Value       | Feature                                           | Images                          | Without the key                    |
+|-----------------------------|-------------|---------------------------------------------------|---------------------------------|------------------------------------|
+| `edc.feature.persistence`   | `postgres`  | SQL stores                                        | all                             | in-memory stores                   |
+| `edc.feature.vault`         | `hashicorp` | HashiCorp Vault                                   | all                             | in-memory vault                    |
+| `edc.feature.statemachine`  | `task`      | task-based state machine on NATS                  | `controlplane`                  | polling state machine (`polling`)  |
+| `edc.feature.keypairs`      | `transit`   | key pairs in the transit engine of HashiCorp Vault | `identity-hub`, `issuerservice` | key pairs in the vault             |
+| `edc.feature.events`        | `nats`      | event publishing to NATS                          | all                             | no event publishing                |
+| `edc.feature.nats.auth`     | `nkey`      | NKey authentication of the NATS connections       | all                             | no authentication                  |
+| `edc.feature.observability` | `true`      | Micrometer metrics                                | all                             | no metrics                         |
+
+Notes:
+
+- A feature that is selected needs its configuration, e.g. the datasource for `edc.feature.persistence=postgres`.
+- `edc.feature.keypairs=transit` also requires `edc.feature.vault=hashicorp`.
+- `edc.feature.nats.auth=nkey` requires `edc.nats.auth.nkey.seed.path`.
+- A value that the image does not know fails the startup. A runtime logs the extensions it skips at debug level.
 
 ## Building locally
 
