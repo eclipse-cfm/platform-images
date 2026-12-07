@@ -1,0 +1,63 @@
+# Runs the migrations of the three components against one PostgreSQL server. The components share the database "edc",
+# every component has its own schema.
+#
+#   docker compose up
+#
+# The migration containers apply the scripts and exit with code 0. A runtime starts after its migration container has
+# finished, see the "controlplane" service at the end of the file.
+
+x-database: &database
+  FLYWAY_USER: edc
+  FLYWAY_PASSWORD: password
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: edc
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: edc
+    ports:
+      - "5432:5432"
+
+  # The migration containers do not need a health check of the database, they wait for it (FLYWAY_CONNECT_RETRIES).
+  controlplane-migrations:
+    image: ghcr.io/eclipse-cfm/platform-images/controlplane-migrations:latest
+    depends_on:
+      - postgres
+    environment:
+      <<: *database
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/edc
+      FLYWAY_SCHEMAS: controlplane
+
+  identity-hub-migrations:
+    image: ghcr.io/eclipse-cfm/platform-images/identity-hub-migrations:latest
+    depends_on:
+      - postgres
+    environment:
+      <<: *database
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/edc
+      FLYWAY_SCHEMAS: identityhub
+
+  issuerservice-migrations:
+    image: ghcr.io/eclipse-cfm/platform-images/issuerservice-migrations:latest
+    depends_on:
+      - postgres
+    environment:
+      <<: *database
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/edc
+      FLYWAY_SCHEMAS: issuerservice
+
+  # A runtime waits for its migration container and uses the schema of its component. The rest of its configuration
+  # is omitted here.
+  #
+  # controlplane:
+  #   image: ghcr.io/eclipse-cfm/platform-images/controlplane:latest
+  #   depends_on:
+  #     controlplane-migrations:
+  #       condition: service_completed_successfully
+  #   environment:
+  #     EDC_FEATURE_PERSISTENCE: postgres
+  #     EDC_DATASOURCE_DEFAULT_URL: jdbc:postgresql://postgres:5432/edc?currentSchema=controlplane
+  #     EDC_DATASOURCE_DEFAULT_USER: edc
+  #     EDC_DATASOURCE_DEFAULT_PASSWORD: password

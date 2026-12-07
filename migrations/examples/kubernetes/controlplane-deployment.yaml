@@ -1,0 +1,80 @@
+# The migration image as an init container: every pod of the control plane applies the pending migrations before the
+# runtime starts. A pod does not start if its migration fails. Several pods can start at the same time, Flyway takes
+# a lock in the database while it migrates.
+#
+# The rest of the configuration of the control plane is omitted here.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: controlplane-database
+type: Opaque
+stringData:
+  url: jdbc:postgresql://postgres:5432/controlplane
+  user: edc
+  password: password
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: controlplane
+  labels:
+    app: controlplane
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: controlplane
+  template:
+    metadata:
+      labels:
+        app: controlplane
+    spec:
+      initContainers:
+        - name: migrations
+          image: ghcr.io/eclipse-cfm/platform-images/controlplane-migrations:latest
+          env:
+            - name: FLYWAY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: url
+            - name: FLYWAY_USER
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: user
+            - name: FLYWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+      containers:
+        - name: controlplane
+          image: ghcr.io/eclipse-cfm/platform-images/controlplane:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: EDC_FEATURE_PERSISTENCE
+              value: postgres
+            - name: EDC_DATASOURCE_DEFAULT_URL
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: url
+            - name: EDC_DATASOURCE_DEFAULT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: user
+            - name: EDC_DATASOURCE_DEFAULT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: password
