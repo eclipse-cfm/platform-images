@@ -26,6 +26,7 @@ updates:
       - "/controlplane/src/main/docker"
       - "/identity-hub/src/main/docker"
       - "/issuerservice/src/main/docker"
+      - "/migrations"
     schedule:
       interval: "weekly"
     commit-message:

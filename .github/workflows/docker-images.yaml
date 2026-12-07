@@ -107,9 +107,113 @@ jobs:
             JAR=build/libs/${{ matrix.module }}.jar
             OTEL_AGENT=build/otel/opentelemetry-javaagent.jar
 
+  # The migration images: Flyway with the SQL migration scripts of one component, see migrations/README.md
+  migrations:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: controlplane
+            image: controlplane-migrations
+            repository: eclipse-edc/Connector
+          - component: identityhub
+            image: identity-hub-migrations
+            repository: eclipse-edc/IdentityHub
+          - component: issuerservice
+            image: issuerservice-migrations
+            repository: eclipse-edc/IdentityHub
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The images contain the scripts of the EDC version that the runtime images are built from: a release publishes
+      # them as a release asset, a snapshot takes them from the main branch.
+      - name: Determine the source of the migration scripts
+        id: scripts
+        run: |
+          version=$(sed -n 's/^edc = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          if [ -z "$version" ]; then
+            echo "no EDC version in gradle/libs.versions.toml" >&2
+            exit 1
+          fi
+          case "$version" in
+            *-SNAPSHOT)
+              url="https://github.com/${{ matrix.repository }}/archive/refs/heads/main.tar.gz"
+              ;;
+            *)
+              url="https://github.com/${{ matrix.repository }}/releases/download/v${version}/${{ matrix.component }}-migrations-${version}.tar.gz"
+              ;;
+          esac
+          echo "EDC $version: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # Push on pushes to main and on tags; only build (no push) on other branches.
+      - name: Determine whether to push
+        id: push
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ startsWith(github.ref, 'refs/tags/') }}" = "true" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Apply the scripts to an empty PostgreSQL database before anything is published.
+      - name: Build image for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: migrations
+          load: true
+          tags: ${{ matrix.image }}:smoke-test
+          build-args: |
+            COMPONENT=${{ matrix.component }}
+            MIGRATIONS=${{ steps.scripts.outputs.url }}
+
+      - name: Smoke test
+        run: migrations/smoke-test.sh ${{ matrix.image }}:smoke-test
+
+      - name: Log in to GHCR
+        if: steps.push.outputs.enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # same tags as the runtime images
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || (startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-')) }}
+            type=sha,format=short,prefix=
+            type=ref,event=tag
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: migrations
+          platforms: linux/amd64,linux/arm64
+          push: ${{ steps.push.outputs.enabled == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            COMPONENT=${{ matrix.component }}
+            MIGRATIONS=${{ steps.scripts.outputs.url }}
+
   release:
     name: Create GitHub Release
-    needs: build
+    needs: [build, migrations]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
