@@ -1,0 +1,50 @@
+# The migration image as a Job: the migrations are applied once per rollout instead of once per pod, for example
+# before the Deployment is updated. With Helm, the annotations below run the Job before every installation and upgrade.
+#
+# The Secret "controlplane-database" is defined in controlplane-deployment.yaml. A Job that runs as a Helm hook needs
+# it before the release is installed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: controlplane-migrations
+  # annotations:
+  #   helm.sh/hook: pre-install,pre-upgrade
+  #   helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrations
+          image: ghcr.io/eclipse-cfm/platform-images/controlplane-migrations:latest
+          env:
+            - name: FLYWAY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: url
+            - name: FLYWAY_USER
+              valueFrom:
+                secretKeyRef:
+                  name: controlplane-database
+                  key: user
+            # a secret can also be mounted as a file
+            - name: FLYWAY_PASSWORD_FILE
+              value: /secrets/database/password
+          volumeMounts:
+            - name: database
+              mountPath: /secrets/database
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: database
+          secret:
+            secretName: controlplane-database

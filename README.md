@@ -20,7 +20,16 @@ a production environment, one would likely want to build an opinionated image th
 attestation sources. Learn more about attestation sources in
 the [IdentityHub documentation](https://github.com/eclipse-edc/IdentityHub/blob/e4714ef4f4447537c113973399ea842a1f606897/docs/developer/architecture/issuer/issuance/issuance.process.md).
 
-All images are based on `eclipse-temurin` JRE, ship the
+In addition there is one migration image per component, which applies the SQL migration scripts of the component to
+its PostgreSQL database before the runtime starts, see [migrations](migrations/README.md):
+
+| Image                                                          | Migrates the database of |
+|----------------------------------------------------------------|--------------------------|
+| `ghcr.io/eclipse-cfm/platform-images/controlplane-migrations`  | `controlplane`           |
+| `ghcr.io/eclipse-cfm/platform-images/identity-hub-migrations`  | `identity-hub`           |
+| `ghcr.io/eclipse-cfm/platform-images/issuerservice-migrations` | `issuerservice`          |
+
+All runtime images are based on `eclipse-temurin` JRE, ship the
 [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/) for observability,
 and expose a health check at `http://localhost:8080/api/check/health`.
 
@@ -83,8 +92,8 @@ docker run --rm -p 8080:8080 ghcr.io/eclipse-cfm/platform-images/controlplane:la
 ## Continuous integration
 
 CI is defined in [`.github/workflows/docker-images.yaml`](.github/workflows/docker-images.yaml) and runs on
-every push (all branches and tags). It builds each module's image in a matrix, and publishes to GHCR
-depending on the trigger:
+every push (all branches and tags). It builds each module's image and each migration image in a matrix, and
+publishes to GHCR depending on the trigger:
 
 | Trigger                     | Images built | Published tags                        | GitHub release |
 |-----------------------------|:------------:|---------------------------------------|:--------------:|
