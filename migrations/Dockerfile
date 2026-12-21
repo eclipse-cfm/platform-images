@@ -1,6 +1,6 @@
 # Flyway: the command line, the PostgreSQL support and what these need to start. The rest of the distribution are the
 # drivers and the SDKs of every other supported database. The JARs are the same for every platform.
-FROM --platform=$BUILDPLATFORM flyway/flyway:13.13.0-alpine AS flyway
+FROM --platform=$BUILDPLATFORM flyway/flyway:13.15.0-alpine AS flyway
 
 RUN mkdir /slim \
     && cp /flyway/lib/flyway/flyway-commandline-*.jar \
